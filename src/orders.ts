@@ -12,6 +12,7 @@ import { CBAdvancedTradeClient, type SubmitAdvTradeOrderRequest } from "coinbase
 import { SpotClient as KrakenSpotClient, type SpotSubmitOrderParams } from "@siebly/kraken-api";
 import { SpotClient as HtxSpotClient, type SpotV1OrderPlaceReq } from "@siebly/htx-api";
 import { fetchExchangeOrderBook, normalizeBase } from "./orderbook.js";
+import { validatePositiveNumber } from "./validation.js";
 import { bookToTicker } from "./ticker.js";
 import type {
   ApiKeyCredentials,
@@ -227,9 +228,8 @@ export async function placeLimitOrder(
   const maxDistanceBps = options.maxDistanceFromMidBps ?? 1000;
   const dryRun = input.dryRun ?? true;
 
-  if (!(input.size > 0) || !(input.price > 0)) {
-    throw new Error("size and price must both be positive numbers.");
-  }
+  validatePositiveNumber(input.size, "size");
+  validatePositiveNumber(input.price, "price");
   const notionalUsd = input.size * input.price;
   if (notionalUsd > maxNotionalUsd) {
     throw new Error(`Order notional ${notionalUsd.toFixed(2)} USD exceeds maxNotionalUsd ${maxNotionalUsd}.`);

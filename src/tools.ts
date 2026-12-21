@@ -6,6 +6,7 @@ import { fetchExchangeOrderBook, fetchHyperliquidPerps } from "./orderbook.js";
 import { placeLimitOrder, type PlaceLimitOrderOptions } from "./orders.js";
 import { bookToTicker, fetchTicker } from "./ticker.js";
 import { ALL_EXCHANGES, INTERVALS, type ExchangeId, type ExchangeTicker } from "./types.js";
+import { dedupeExchanges, normalizeCoins, validateSymbol } from "./validation.js";
 
 const exchangeSchema = z.enum(ALL_EXCHANGES);
 
@@ -18,11 +19,25 @@ function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-export function createTickerTool() {
+export interface TickerToolOptions {
+  /** Default exchanges queried when the caller omits exchanges. Defaults to all 10. */
+  exchanges?: readonly ExchangeId[];
+}
+
+export interface MarketsToolOptions {
+  /** Default exchanges queried when the caller omits exchanges. Defaults to all 10. */
+  exchanges?: readonly ExchangeId[];
+  /** Per-exchange timeout in milliseconds for market catalogue fetches. Defaults to 12000. */
+  timeoutMs?: number;
+}
+
+export function createTickerTool(options: TickerToolOptions = {}) {
+  const defaultExchanges = dedupeExchanges(options.exchanges);
   return tool(
     async ({ symbol, exchanges }) => {
-      const targets: readonly ExchangeId[] = exchanges && exchanges.length > 0 ? exchanges : ALL_EXCHANGES;
-      const settled = await Promise.allSettled(targets.map((ex) => fetchTicker(ex, symbol)));
+      const cleanSymbol = validateSymbol(symbol);
+      const targets = dedupeExchanges(exchanges, defaultExchanges);
+      const settled = await Promise.allSettled(targets.map((ex) => fetchTicker(ex, cleanSymbol)));
       const tickers: ExchangeTicker[] = [];
       const errors: { exchange: ExchangeId; message: string }[] = [];
       settled.forEach((s, i) => {
@@ -31,7 +46,7 @@ export function createTickerTool() {
         if (s.status === "fulfilled") tickers.push(s.value);
         else errors.push({ exchange, message: errorMessage(s.reason) });
       });
-      return JSON.stringify({ symbol, tickers, errors });
+      return JSON.stringify({ symbol: cleanSymbol, tickers, errors });
     },
     {
       name: "get_crypto_ticker",
@@ -48,7 +63,8 @@ export function createTickerTool() {
 export function createOrderBookTool() {
   return tool(
     async ({ exchange, symbol, depth }) => {
-      const book = await fetchExchangeOrderBook(exchange, symbol, depth);
+      const cleanSymbol = validateSymbol(symbol);
+      const book = await fetchExchangeOrderBook(exchange, cleanSymbol, depth);
       const ticker = bookToTicker(book);
       return JSON.stringify({
         exchange,
@@ -75,8 +91,9 @@ export function createOrderBookTool() {
 export function createCandlesTool() {
   return tool(
     async ({ exchange, symbol, interval, limit }) => {
-      const candles = await fetchCandles({ exchange, symbol, interval, limit });
-      return JSON.stringify({ exchange, symbol, interval, candles });
+      const cleanSymbol = validateSymbol(symbol);
+      const candles = await fetchCandles({ exchange, symbol: cleanSymbol, interval, limit });
+      return JSON.stringify({ exchange, symbol: cleanSymbol, interval, candles });
     },
     {
       name: "get_crypto_candles",
@@ -91,11 +108,15 @@ export function createCandlesTool() {
   );
 }
 
-export function createMarketsTool() {
+export function createMarketsTool(options: MarketsToolOptions = {}) {
+  const defaultExchanges = dedupeExchanges(options.exchanges);
   return tool(
     async ({ base, query, exchanges, limit }) => {
-      const options = { exchanges: exchanges && exchanges.length > 0 ? exchanges : undefined };
-      const result = base ? await inspectBase(base, options) : await searchMarkets(query ?? "", { ...options, limit });
+      const targetExchanges = dedupeExchanges(exchanges, defaultExchanges);
+      const fetchOpts = { exchanges: targetExchanges, timeoutMs: options.timeoutMs };
+      const result = base
+        ? await inspectBase(validateSymbol(base, "base"), fetchOpts)
+        : await searchMarkets(query ?? "", { ...fetchOpts, limit });
       return JSON.stringify({ ...result, markets: result.markets.slice(0, limit) });
     },
     {
@@ -114,13 +135,16 @@ export function createMarketsTool() {
 
 export function createHyperliquidFundingTool() {
   return tool(
-    async ({ coins, limit }) => JSON.stringify({ perps: await fetchHyperliquidPerps(coins, limit) }),
+    async ({ coins, limit }) => {
+      const cleaned = normalizeCoins(coins);
+      return JSON.stringify({ perps: await fetchHyperliquidPerps(cleaned, limit) });
+    },
     {
       name: "get_hyperliquid_funding",
       description:
         "Live Hyperliquid perpetual funding rates (hourly and annualised), open interest, mark, oracle and mid prices, sorted by 24h notional volume.",
       schema: z.object({
-        coins: z.array(z.string()).optional().describe("Coins to include, for example [\"BTC\", \"ETH\"]. Defaults to the top markets."),
+        coins: z.array(z.string()).optional().describe('Coins to include, for example ["BTC", "ETH"]. Defaults to the top markets.'),
         limit: z.number().int().min(1).max(100).default(15),
       }),
     },
@@ -149,16 +173,20 @@ export function createLimitOrderTool(options: PlaceLimitOrderOptions = {}) {
 export interface CryptoLangChainToolsOptions extends PlaceLimitOrderOptions {
   /** Include prepare_or_place_limit_order. Defaults to true (it still defaults to dry run). */
   includeOrderTool?: boolean;
+  /** Default exchanges queried by ticker and markets tools when omitted. Defaults to all 10. */
+  exchanges?: readonly ExchangeId[];
+  /** Per-exchange timeout in milliseconds for market catalogue fetches. Defaults to 12000. */
+  timeoutMs?: number;
 }
 
 /** Creates the full LangChain toolset, ready for bindTools() or a LangGraph agent. */
 export function createCryptoLangChainTools(options: CryptoLangChainToolsOptions = {}) {
-  const { includeOrderTool = true, ...orderOptions } = options;
+  const { includeOrderTool = true, exchanges, timeoutMs, ...orderOptions } = options;
   const tools = [
-    createTickerTool(),
+    createTickerTool({ exchanges }),
     createOrderBookTool(),
     createCandlesTool(),
-    createMarketsTool(),
+    createMarketsTool({ exchanges, timeoutMs }),
     createHyperliquidFundingTool(),
   ];
   return includeOrderTool ? [...tools, createLimitOrderTool(orderOptions)] : tools;

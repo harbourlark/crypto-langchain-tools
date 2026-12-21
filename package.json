@@ -1,17 +1,65 @@
 {
   "name": "crypto-langchain-tools",
-  "version": "0.1.0",
-  "type": "module",
+  "version": "0.1.1",
+  "description": "LangChain.js and LangGraph tools for live crypto market data and guarded limit orders across Hyperliquid, Binance, Bybit, OKX, Bitget, KuCoin, Gate.io, Coinbase, Kraken and HTX via the Siebly TypeScript SDKs",
+  "author": "harbourlark",
   "license": "MIT",
+  "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "!dist/examples/**",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm run build",
     "smoke": "tsc && node dist/examples/smoke.js"
   },
   "engines": {
     "node": ">=20.0.0"
+  },
+  "keywords": [
+    "langchain",
+    "langchain-tools",
+    "langgraph",
+    "ai-agent",
+    "crypto-exchange-api",
+    "hyperliquid-api",
+    "hyperliquid-sdk",
+    "hyperliquid-typescript-sdk",
+    "hyperliquid-javascript-sdk",
+    "binance-api",
+    "binance-typescript-sdk",
+    "bybit-api",
+    "okx-api",
+    "bitget-api",
+    "kucoin-api",
+    "gateio-api",
+    "coinbase-api",
+    "kraken-api",
+    "htx-api",
+    "siebly",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/harbourlark/crypto-langchain-tools.git"
+  },
+  "homepage": "https://docs.siebly.com/",
+  "bugs": {
+    "url": "https://github.com/harbourlark/crypto-langchain-tools/issues"
   },
   "dependencies": {
     "@langchain/core": "^1.5.6",
@@ -30,14 +78,5 @@
   "devDependencies": {
     "@types/node": "^22.0.0",
     "typescript": "^5.8.0"
-  },
-  "description": "LangChain.js tools for live crypto market data and guarded limit orders on Hyperliquid, Binance, Bybit, OKX, Bitget, KuCoin, Gate.io, Coinbase, Kraken and HTX via the Siebly TypeScript SDKs",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/harbourlark/crypto-langchain-tools.git"
-  },
-  "homepage": "https://docs.siebly.com/",
-  "files": [
-    "dist"
-  ]
+  }
 }
