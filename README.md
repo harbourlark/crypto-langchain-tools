@@ -43,13 +43,13 @@ All 10 active Siebly exchange SDKs are wired in with lazy client caching (`src/c
 | Exchange | Siebly SDK | Docs | Market format |
 | --- | --- | --- | --- |
 | Hyperliquid | [`@siebly/hyperliquid-api`](https://github.com/sieblyio/hyperliquid-api) | [Hyperliquid docs](https://docs.siebly.com/hyperliquid/) | Perps (`BTC-PERP`) |
-| Binance | [`binance`](https://github.com/sieblyio/binance) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTCUSDT`) |
-| Bybit | [`bybit-api`](https://github.com/sieblyio/bybit-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTCUSDT`) |
-| OKX | [`okx-api`](https://github.com/sieblyio/okx-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTC-USDT`) |
-| Bitget | [`bitget-api`](https://github.com/sieblyio/bitget-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTCUSDT`) |
-| KuCoin | [`kucoin-api`](https://github.com/sieblyio/kucoin-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTC-USDT`) |
-| Gate.io | [`gateio-api`](https://github.com/sieblyio/gateio-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTC_USDT`) |
-| Coinbase | [`coinbase-api`](https://github.com/sieblyio/coinbase-api) | [Siebly docs](https://docs.siebly.com/) | Advanced Trade (`BTC-USD`) |
+| Binance | [`binance`](https://github.com/tiagosiebler/binance) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTCUSDT`) |
+| Bybit | [`bybit-api`](https://github.com/tiagosiebler/bybit-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTCUSDT`) |
+| OKX | [`okx-api`](https://github.com/tiagosiebler/okx-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTC-USDT`) |
+| Bitget | [`bitget-api`](https://github.com/tiagosiebler/bitget-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTCUSDT`) |
+| KuCoin | [`kucoin-api`](https://github.com/tiagosiebler/kucoin-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTC-USDT`) |
+| Gate.io | [`gateio-api`](https://github.com/tiagosiebler/gateio-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`BTC_USDT`) |
+| Coinbase | [`coinbase-api`](https://github.com/tiagosiebler/coinbase-api) | [Siebly docs](https://docs.siebly.com/) | Advanced Trade (`BTC-USD`) |
 | Kraken | [`@siebly/kraken-api`](https://github.com/sieblyio/kraken-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`XBTUSD`) |
 | HTX | [`@siebly/htx-api`](https://github.com/sieblyio/htx-api) | [Siebly docs](https://docs.siebly.com/) | Spot (`btcusdt`) / Linear swaps for klines |
 
