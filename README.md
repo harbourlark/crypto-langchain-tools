@@ -22,6 +22,10 @@ createCryptoLangChainTools(options)   <-- Zod schemas + validation + guardrails
   +--> get_crypto_candles             --> cached Siebly REST clients (OHLCV)
   +--> get_crypto_markets             --> cached Siebly REST clients (instruments)
   +--> get_hyperliquid_funding        --> @siebly/hyperliquid-api (funding & OI)
+  +--> analyse_crypto_orderbook_imbalance   --> top-of-book notional imbalance & bias
+  +--> analyse_cross_exchange_spread        --> 10-venue dispersion & crossed spread
+  +--> analyse_hyperliquid_funding_extremes --> top positive & negative perp APRs
+  +--> analyse_crypto_candles               --> VWAP, period return & realised vol
   +--> prepare_or_place_limit_order   --> live mid check + USD cap (dryRun: true default)
 ```
 
@@ -34,6 +38,10 @@ createCryptoLangChainTools(options)   <-- Zod schemas + validation + guardrails
 | `get_crypto_candles` | Live OHLCV candles (`1m`, `5m`, `15m`, `1h`, `4h`, `1d`) | None |
 | `get_crypto_markets` | Live market specs: symbol, status, tick size, step size, minimum size, max leverage | None |
 | `get_hyperliquid_funding` | Hyperliquid perpetual funding (1h and annualised APR), open interest, mark, oracle and mid prices | None |
+| `analyse_crypto_orderbook_imbalance` | Bid/ask notional volume, signed imbalance and directional bias for one asset on one exchange | None |
+| `analyse_cross_exchange_spread` | Cross-exchange price dispersion, lowest ask, highest bid, crossed spread and tightest/widest venue spreads | None |
+| `analyse_hyperliquid_funding_extremes` | Ranks highest positive and most negative live Hyperliquid perp funding rates across top-volume markets | None |
+| `analyse_crypto_candles` | OHLCV period return, VWAP, average bar range (bps) and realised volatility (bps) | None |
 | `prepare_or_place_limit_order` | Validates a limit order against the live mid price and a USD notional cap. Defaults to `dryRun: true` | Only when `dryRun: false` |
 
 ## Supported exchanges and Siebly SDKs
@@ -110,6 +118,19 @@ const fundingJson = await fundingTool.invoke({ coins: ["BTC", "ETH", "SOL"] });
 console.log(JSON.parse(fundingJson));
 ```
 
+## Pure zero-network analytics subpath
+
+Import the deterministic analytics helpers directly from `crypto-langchain-tools/analytics` if you want to run order book, spread, funding or candle calculations over snapshots you already fetched:
+
+```ts
+import {
+  computeOrderBookImbalance,
+  rankHyperliquidFundingExtremes,
+  summariseCandles,
+  summariseCrossExchangeSpread,
+} from "crypto-langchain-tools/analytics";
+```
+
 ## Configuration options
 
 `createCryptoLangChainTools(options)` accepts:
@@ -117,6 +138,7 @@ console.log(JSON.parse(fundingJson));
 | Option | Type | Default | Purpose |
 | --- | --- | --- | --- |
 | `includeOrderTool` | `boolean` | `true` | Set `false` for strictly read-only agents |
+| `includeAnalyticsTools` | `boolean` | `true` | Include the 4 market analytics tools (10 tools total by default, 6 when `false`) |
 | `exchanges` | `readonly ExchangeId[]` | All 10 exchanges | Default venue subset for ticker and markets tools |
 | `timeoutMs` | `number` | `12000` | Per-exchange timeout (ms) for market catalogue lookups |
 | `maxNotionalUsd` | `number` | `100` | Hard USD cap checked before preparing or placing any limit order |
@@ -128,6 +150,7 @@ console.log(JSON.parse(fundingJson));
 ```bash
 npm run typecheck
 npm run build
+npm test
 npm run smoke
 ```
 

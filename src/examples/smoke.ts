@@ -2,8 +2,12 @@ import {
   ALL_EXCHANGES,
   clearClientCache,
   createCandlesTool,
+  createCandleSummaryTool,
+  createCrossExchangeSpreadTool,
   createCryptoLangChainTools,
+  createHyperliquidFundingExtremesTool,
   createHyperliquidFundingTool,
+  createOrderBookImbalanceTool,
   createLimitOrderTool,
   createMarketsTool,
   createOrderBookTool,
@@ -72,10 +76,11 @@ check("validatePositiveNumber rejects <= 0", rejectedNonPositive, "non-positive 
 // 3. Toolset assembly and options
 const fullTools = createCryptoLangChainTools();
 const readOnlyTools = createCryptoLangChainTools({ includeOrderTool: false, exchanges: ["hyperliquid", "binance"] });
+const coreOnlyTools = createCryptoLangChainTools({ includeAnalyticsTools: false });
 check(
   "toolset assembly",
-  fullTools.length === 6 && readOnlyTools.length === 5,
-  `full=${fullTools.length}, readOnly=${readOnlyTools.length}`,
+  fullTools.length === 10 && readOnlyTools.length === 9 && coreOnlyTools.length === 6,
+  `full=${fullTools.length}, readOnly=${readOnlyTools.length}, coreOnly=${coreOnlyTools.length}`,
 );
 
 // 4. Live 10-exchange ticker via cached Siebly SDK clients
@@ -138,6 +143,43 @@ check(
   "hyperliquid funding BTC/ETH/SOL",
   funding.perps.length === 3 && funding.perps.every((p) => p.markPrice > 0),
   funding.perps.map((p) => `${p.coin}=${p.markPrice} (${p.fundingRateAnnualisedPct}% APR)`).join(", "),
+);
+
+// 8b. Live analytics tools (4/4)
+const imbalance = JSON.parse(
+  await createOrderBookImbalanceTool().invoke({ exchange: "hyperliquid", symbol: "BTC", levels: 10 }),
+) as { midPrice: number; bias: string; notionalImbalance: number };
+check(
+  "analytics orderbook imbalance (hyperliquid BTC)",
+  imbalance.midPrice > 0 && ["bid-heavy", "ask-heavy", "balanced"].includes(imbalance.bias),
+  `mid=${imbalance.midPrice}, bias=${imbalance.bias}, imbalance=${imbalance.notionalImbalance}`,
+);
+
+const spread = JSON.parse(
+  await createCrossExchangeSpreadTool().invoke({ symbol: "BTC" }),
+) as { summary: { venueCount: number; medianMid: number; midDispersionBps: number } | null; errors: unknown[] };
+check(
+  "analytics cross-exchange spread (BTC 10/10)",
+  spread.summary !== null && spread.summary.venueCount === ALL_EXCHANGES.length && spread.errors.length === 0,
+  `venues=${spread.summary?.venueCount ?? 0}, median=${spread.summary?.medianMid ?? 0}, dispersion=${spread.summary?.midDispersionBps ?? 0} bps`,
+);
+
+const fundingExtremes = JSON.parse(
+  await createHyperliquidFundingExtremesTool().invoke({ universeLimit: 30, topN: 3 }),
+) as { universeCount: number; highestPositive: { coin: string }[]; mostNegative: { coin: string }[] };
+check(
+  "analytics hyperliquid funding extremes",
+  fundingExtremes.universeCount >= 20 && fundingExtremes.highestPositive.length === 3 && fundingExtremes.mostNegative.length === 3,
+  `universe=${fundingExtremes.universeCount}, topPos=${fundingExtremes.highestPositive[0]?.coin ?? "n/a"}, topNeg=${fundingExtremes.mostNegative[0]?.coin ?? "n/a"}`,
+);
+
+const candleSummary = JSON.parse(
+  await createCandleSummaryTool().invoke({ exchange: "hyperliquid", symbol: "BTC", interval: "1h", limit: 12 }),
+) as { count: number; vwap: number; realisedVolatilityBps: number };
+check(
+  "analytics candle summary (hyperliquid BTC 1h)",
+  candleSummary.count >= 10 && candleSummary.vwap > 0,
+  `count=${candleSummary.count}, vwap=${candleSummary.vwap}, vol=${candleSummary.realisedVolatilityBps} bps`,
 );
 
 // 9. Guarded limit order dry run + guardrail rejections

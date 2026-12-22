@@ -1,5 +1,11 @@
 import { tool } from "@langchain/core/tools";
 import { z } from "zod";
+import {
+  computeOrderBookImbalance,
+  rankHyperliquidFundingExtremes,
+  summariseCandles,
+  summariseCrossExchangeSpread,
+} from "./analytics.js";
 import { fetchCandles } from "./candles.js";
 import { inspectBase, searchMarkets } from "./markets.js";
 import { fetchExchangeOrderBook, fetchHyperliquidPerps } from "./orderbook.js";
@@ -151,6 +157,101 @@ export function createHyperliquidFundingTool() {
   );
 }
 
+export function createOrderBookImbalanceTool() {
+  return tool(
+    async ({ exchange, symbol, levels }) => {
+      const cleanSymbol = validateSymbol(symbol);
+      const book = await fetchExchangeOrderBook(exchange, cleanSymbol, levels);
+      return JSON.stringify(computeOrderBookImbalance(book, levels));
+    },
+    {
+      name: "analyse_crypto_orderbook_imbalance",
+      description:
+        "Compute live top-of-book bid/ask notional volume, signed imbalance and directional bias for one asset on one of 10 exchanges.",
+      schema: z.object({
+        exchange: exchangeSchema,
+        symbol: symbolSchema,
+        levels: z.number().int().min(1).max(50).default(10).describe("Order book levels per side to aggregate."),
+      }),
+    },
+  );
+}
+
+export function createCrossExchangeSpreadTool(options: TickerToolOptions = {}) {
+  const defaultExchanges = dedupeExchanges(options.exchanges);
+  return tool(
+    async ({ symbol, exchanges }) => {
+      const cleanSymbol = validateSymbol(symbol);
+      const targets = dedupeExchanges(exchanges, defaultExchanges);
+      const settled = await Promise.allSettled(targets.map((ex) => fetchTicker(ex, cleanSymbol)));
+      const tickers: ExchangeTicker[] = [];
+      const errors: { exchange: ExchangeId; message: string }[] = [];
+      settled.forEach((s, i) => {
+        const exchange = targets[i];
+        if (!exchange) return;
+        if (s.status === "fulfilled") tickers.push(s.value);
+        else errors.push({ exchange, message: errorMessage(s.reason) });
+      });
+      if (tickers.length === 0) {
+        return JSON.stringify({ symbol: cleanSymbol, summary: null, errors });
+      }
+      return JSON.stringify({
+        symbol: cleanSymbol,
+        summary: summariseCrossExchangeSpread(cleanSymbol, tickers),
+        errors,
+      });
+    },
+    {
+      name: "analyse_cross_exchange_spread",
+      description:
+        "Summarise live cross-exchange price dispersion, lowest ask, highest bid, crossed spread and tightest/widest venue spreads across up to 10 exchanges.",
+      schema: z.object({
+        symbol: symbolSchema,
+        exchanges: z.array(exchangeSchema).optional().describe("Subset of exchanges. Defaults to all 10."),
+      }),
+    },
+  );
+}
+
+export function createHyperliquidFundingExtremesTool() {
+  return tool(
+    async ({ universeLimit, topN }) => {
+      const perps = await fetchHyperliquidPerps(undefined, universeLimit);
+      return JSON.stringify(rankHyperliquidFundingExtremes(perps, topN));
+    },
+    {
+      name: "analyse_hyperliquid_funding_extremes",
+      description:
+        "Rank the highest positive and most negative live Hyperliquid perpetual funding rates across the top volume markets.",
+      schema: z.object({
+        universeLimit: z.number().int().min(5).max(100).default(40).describe("Top-volume Hyperliquid perps to scan."),
+        topN: z.number().int().min(1).max(20).default(5).describe("Number of extremes to return on each side."),
+      }),
+    },
+  );
+}
+
+export function createCandleSummaryTool() {
+  return tool(
+    async ({ exchange, symbol, interval, limit }) => {
+      const cleanSymbol = validateSymbol(symbol);
+      const candles = await fetchCandles({ exchange, symbol: cleanSymbol, interval, limit });
+      return JSON.stringify(summariseCandles(candles));
+    },
+    {
+      name: "analyse_crypto_candles",
+      description:
+        "Summarise live OHLCV candles with period return, VWAP, average bar range (bps) and realised volatility (bps) for one asset on one of 10 exchanges.",
+      schema: z.object({
+        exchange: exchangeSchema,
+        symbol: symbolSchema,
+        interval: z.enum(INTERVALS).default("1h"),
+        limit: z.number().int().min(2).max(200).default(24),
+      }),
+    },
+  );
+}
+
 export function createLimitOrderTool(options: PlaceLimitOrderOptions = {}) {
   return tool(
     async (input) => JSON.stringify(await placeLimitOrder(input, options)),
@@ -173,7 +274,9 @@ export function createLimitOrderTool(options: PlaceLimitOrderOptions = {}) {
 export interface CryptoLangChainToolsOptions extends PlaceLimitOrderOptions {
   /** Include prepare_or_place_limit_order. Defaults to true (it still defaults to dry run). */
   includeOrderTool?: boolean;
-  /** Default exchanges queried by ticker and markets tools when omitted. Defaults to all 10. */
+  /** Include the 4 market analytics tools (order book imbalance, cross-exchange spread, Hyperliquid funding extremes, candle summary). Defaults to true. */
+  includeAnalyticsTools?: boolean;
+  /** Default exchanges queried by ticker, spread and markets tools when omitted. Defaults to all 10. */
   exchanges?: readonly ExchangeId[];
   /** Per-exchange timeout in milliseconds for market catalogue fetches. Defaults to 12000. */
   timeoutMs?: number;
@@ -181,13 +284,22 @@ export interface CryptoLangChainToolsOptions extends PlaceLimitOrderOptions {
 
 /** Creates the full LangChain toolset, ready for bindTools() or a LangGraph agent. */
 export function createCryptoLangChainTools(options: CryptoLangChainToolsOptions = {}) {
-  const { includeOrderTool = true, exchanges, timeoutMs, ...orderOptions } = options;
-  const tools = [
-    createTickerTool({ exchanges }),
+  const coreTools = [
+    createTickerTool({ exchanges: options.exchanges }),
     createOrderBookTool(),
     createCandlesTool(),
-    createMarketsTool({ exchanges, timeoutMs }),
+    createMarketsTool({ exchanges: options.exchanges, timeoutMs: options.timeoutMs }),
     createHyperliquidFundingTool(),
   ];
-  return includeOrderTool ? [...tools, createLimitOrderTool(orderOptions)] : tools;
+  const analyticsTools =
+    options.includeAnalyticsTools !== false
+      ? [
+          createOrderBookImbalanceTool(),
+          createCrossExchangeSpreadTool({ exchanges: options.exchanges }),
+          createHyperliquidFundingExtremesTool(),
+          createCandleSummaryTool(),
+        ]
+      : [];
+  const orderTools = options.includeOrderTool !== false ? [createLimitOrderTool(options)] : [];
+  return [...coreTools, ...analyticsTools, ...orderTools];
 }

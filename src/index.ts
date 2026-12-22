@@ -1,15 +1,29 @@
 export {
   createCandlesTool,
+  createCandleSummaryTool,
+  createCrossExchangeSpreadTool,
   createCryptoLangChainTools,
+  createHyperliquidFundingExtremesTool,
   createHyperliquidFundingTool,
   createLimitOrderTool,
   createMarketsTool,
+  createOrderBookImbalanceTool,
   createOrderBookTool,
   createTickerTool,
   type CryptoLangChainToolsOptions,
   type MarketsToolOptions,
   type TickerToolOptions,
 } from "./tools.js";
+export {
+  computeOrderBookImbalance,
+  rankHyperliquidFundingExtremes,
+  summariseCandles,
+  summariseCrossExchangeSpread,
+  type CandleSummary,
+  type CrossExchangeSpreadSummary,
+  type HyperliquidFundingExtremes,
+  type OrderBookImbalance,
+} from "./analytics.js";
 export {
   clearClientCache,
   getHtxFuturesClient,

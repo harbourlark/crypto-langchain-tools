@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.0 (2026-12-22)
+
+- Added zero-network `crypto-langchain-tools/analytics` subpath (`src/analytics.ts`) with `computeOrderBookImbalance`, `summariseCrossExchangeSpread`, `summariseCandles` and `rankHyperliquidFundingExtremes`.
+- Added 4 new LangChain `tool()` wrappers (`analyse_crypto_orderbook_imbalance`, `analyse_cross_exchange_spread`, `analyse_hyperliquid_funding_extremes`, `analyse_crypto_candles`), bringing `createCryptoLangChainTools()` to 10 tools by default (controlled by `includeAnalyticsTools`).
+- Added deterministic `node:test` unit test suite (`test/analytics.test.mjs`) wired into `npm test`, `prepublishOnly` and Node 20/22 CI.
+- Extended `npm run smoke` with live mainnet checks for all 4 analytics tools.
+- Updated `README.md` with the 10-tool architecture, analytics subpath examples and configuration options.
+
 ## 0.1.1 (2026-12-21)
 
 - Added lazy per-exchange public Siebly REST client caching (`src/clients.ts`: `getPublicClient`, `getHtxFuturesClient`, `publicClientCacheSize`, `clearClientCache`) across order books, candles and markets.
