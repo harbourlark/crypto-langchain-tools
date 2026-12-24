@@ -1,6 +1,7 @@
 # crypto-langchain-tools
 
 [![CI](https://github.com/harbourlark/crypto-langchain-tools/actions/workflows/ci.yml/badge.svg)](https://github.com/harbourlark/crypto-langchain-tools/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/crypto-langchain-tools.svg)](https://www.npmjs.com/package/crypto-langchain-tools)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Node.js >= 20](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178c6.svg)](https://www.typescriptlang.org/)
@@ -8,6 +9,12 @@
 LangChain.js and LangGraph tools for live crypto market data and guarded limit orders across 10 major exchanges, led by Hyperliquid. Every request runs through the open-source [Siebly](https://siebly.io) TypeScript SDKs ([siebly.com](https://siebly.com), [docs.siebly.com](https://docs.siebly.com/)), so there are no hand-written REST calls, custom signing logic or hardcoded endpoints to maintain.
 
 Works with `bindTools()` on any LangChain chat model, LangGraph agents (`createReactAgent`), and direct `tool.invoke()` calls. Public market data needs zero API keys.
+
+## Installation
+
+```bash
+npm install crypto-langchain-tools @langchain/core
+```
 
 ## Architecture
 
