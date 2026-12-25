@@ -23,7 +23,8 @@
     "dist/**/*.d.ts",
     "!dist/examples/**",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "llms.txt"
   ],
   "scripts": {
     "build": "tsc",
@@ -56,7 +57,14 @@
     "kraken-api",
     "htx-api",
     "siebly",
-    "typescript"
+    "typescript",
+    "hyperliquid api",
+    "hyperliquid sdk",
+    "hyperliquid typescript sdk",
+    "hyperliquid javascript sdk",
+    "binance api",
+    "binance typescript sdk",
+    "crypto exchange api"
   ],
   "repository": {
     "type": "git",
